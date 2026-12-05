@@ -83,7 +83,7 @@ try {
   library = { notes: [], folders: [], folderDescriptions: Object.create(null), active: null }
 }
 if (!library.notes.some(note => note.id === library.active)) library.active = library.notes[0]?.id ?? null
-const draftFolder = page === 'newarticle' && library.folders.includes(params.get('folder')) ? params.get('folder') : ''
+let draftFolder = page === 'newarticle' && library.folders.includes(params.get('folder')) ? params.get('folder') : ''
 if (page === 'tags') el('catalog-tags').parentElement.prepend(el('catalog-tags'))
 expandFolderPath(openFolder || draftFolder || activeNote()?.folder)
 function expandFolderPath(path) {
@@ -700,10 +700,12 @@ function folderMenu(path) {
     + '<button class="button" data-action="new-in-folder">' + iconMarkup('plus') + '在此新建笔记</button>'
     + '<button class="button" data-action="new-subfolder">' + iconMarkup('folder-plus') + '新建子文件夹</button>'
     + '<button class="button" data-action="rename-folder">' + iconMarkup('pen') + '重命名</button>'
-    + '<button class="button" data-action="delete-folder">' + iconMarkup('trash') + '删除空文件夹</button></div>')
+    + '<button class="button" data-action="move-folder">' + iconMarkup('folder') + '移动文件夹</button>'
+    + '<button class="button" data-action="delete-folder">' + iconMarkup('trash') + '删除文件夹</button></div>')
 }
-function folderOptions(selected) {
-  return ['', ...[...library.folders].sort(collator.compare)].map(path =>
+function folderOptions(selected, excluded) {
+  const folders = excluded ? library.folders.filter(path => !inFolder(path, excluded)) : library.folders
+  return ['', ...[...folders].sort(collator.compare)].map(path =>
     '<option value="' + escapeHtml(path) + '"' + (path === selected ? ' selected' : '')
       + '>' + escapeHtml(path || '根目录') + '</option>').join('')
 }
@@ -717,7 +719,10 @@ function folderNameError(name, next, previous) {
   }
 }
 function renamedFolder(folder, path, next) {
-  return folder === path || folder.startsWith(path + '/') ? next + folder.slice(path.length) : folder
+  return inFolder(folder, path) ? next + folder.slice(path.length) : folder
+}
+function inFolder(folder, path) {
+  return folder === path || folder.startsWith(path + '/')
 }
 function renameInLibrary(data, path, next) {
   const rewrite = folder => renamedFolder(folder, path, next)
@@ -733,6 +738,10 @@ function finishFolderRename(path, next) {
   if (currentPath !== openFolder) {
     openFolder = currentPath
     history.replaceState(null, '', pageUrl('folder', { path: openFolder }))
+  }
+  if (page === 'newarticle' && inFolder(draftFolder, path)) {
+    draftFolder = renamedFolder(draftFolder, path, next)
+    history.replaceState(null, '', pageUrl('newarticle', { folder: draftFolder }))
   }
   const expanded = [...expandedFolders].map(folder => renamedFolder(folder, path, next))
   expandedFolders.clear()
@@ -754,13 +763,7 @@ function folderForm(path, rename = false) {
     const parent = rename ? parentFolder(path) : form.elements.namedItem('parent').value
     const next = [parent, name].filter(Boolean).join('/')
     const error = form.querySelector('.form-error')
-    try {
-      const raw = localStorage.getItem(storageKey)
-      if (raw) syncLibrary(readLibrary(raw))
-    } catch {
-      error.textContent = '无法读取最新的文件夹，请稍后重试。'
-      return
-    }
+    if (!refreshFolderData(error)) return
     if (parent && !library.folders.includes(parent)) {
       error.textContent = '此位置已不存在。'
       return
@@ -801,31 +804,110 @@ function folderForm(path, rename = false) {
     notify(rename ? '已重命名文件夹' : '已新建文件夹')
   })
 }
-function removeEmptyFolder(confirmed = false) {
-  const path = dialogFolder
-  if (library.notes.some(note => note.folder === path) || library.folders.some(folder => parentFolder(folder) === path)) {
-    showDialog('文件夹仍有内容', '<p>请先移动文件夹里的笔记，并清理其中的子文件夹。</p>')
-    return
+function refreshFolderData(error) {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) syncLibrary(readLibrary(raw))
+    return true
+  } catch {
+    error.textContent = '无法读取最新的文件夹，请稍后重试。'
+    return false
   }
-  if (!confirmed && (library.folderDescriptions[path]?.trim() || (dirty && openFolder === path))) {
-    showDialog('删除这个文件夹？', '<p>文件夹介绍也会一起删除。</p><div class="dialog-actions">'
-      + '<button class="button" data-action="close">取消</button>'
-      + '<button class="button danger" data-action="confirm-delete-folder">确认删除</button></div>')
-    return
-  }
-  const folderDescriptions = Object.assign(Object.create(null), library.folderDescriptions)
-  delete folderDescriptions[path]
-  const next = { ...library, folders: library.folders.filter(folder => folder !== path), folderDescriptions }
-  if (!save(next)) return
-  library = next
-  expandedFolders.delete(path)
-  dialog.close()
-  if (openFolder === path) {
-    setDirty(false)
-    return location.replace(pageUrl('home'))
-  }
-  render()
-  notify('已删除空文件夹')
+}
+function deleteFolderDialog(path) {
+  const isCurrentFolder = () => inFolder(openFolder, path) || inFolder(activeNote()?.folder ?? '', path)
+    || (page === 'newarticle' && inFolder(draftFolder, path))
+  const getContents = () => ({
+    folders: library.folders.filter(folder => inFolder(folder, path)).sort(),
+    notes: library.notes.filter(note => inFolder(note.folder, path)).map(note => note.id).sort(),
+  })
+  const contents = getContents()
+  showDialog('删除文件夹？', '<p class="dialog-context">' + escapeHtml(path) + '</p>'
+    + '<p>将删除此文件夹及其中的 ' + contents.notes.length + ' 篇笔记、'
+    + Math.max(0, contents.folders.length - 1) + ' 个子文件夹和相关介绍。删除后无法撤销。'
+    + (dirty && isCurrentFolder() ? '当前未保存的修改也会丢失。' : '') + '</p>'
+    + '<form id="delete-folder-form" class="dialog-form"><p class="form-error" role="status"></p><div class="dialog-actions">'
+    + '<button type="button" class="button" data-action="close">取消</button>'
+    + '<button type="submit" class="button danger">确认删除</button></div></form>')
+  const form = el('delete-folder-form')
+  const error = form.querySelector('.form-error')
+  form.querySelector('[data-action="close"]').focus()
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!refreshFolderData(error)) return
+    if (!library.folders.includes(path)) {
+      error.textContent = '这个文件夹已不存在。'
+      return
+    }
+    if (JSON.stringify(contents) !== JSON.stringify(getContents())) {
+      deleteFolderDialog(path)
+      el('delete-folder-form').querySelector('.form-error').textContent = '目录内容已变化，请重新确认。'
+      return
+    }
+    const folders = library.folders.filter(folder => !inFolder(folder, path))
+    const notes = library.notes.filter(note => !inFolder(note.folder, path))
+    const folderDescriptions = Object.assign(Object.create(null), library.folderDescriptions)
+    for (const folder of contents.folders) delete folderDescriptions[folder]
+    const active = notes.some(note => note.id === library.active) ? library.active : notes[0]?.id ?? null
+    const leavePage = isCurrentFolder()
+    const next = { ...library, folders, notes, folderDescriptions, active }
+    if (!save(next)) {
+      error.textContent = '无法删除文件夹，请重试。'
+      return
+    }
+    library = next
+    for (const folder of contents.folders) expandedFolders.delete(folder)
+    dialog.close()
+    if (leavePage) {
+      setDirty(false)
+      location.replace(pageUrl('home'))
+      return
+    }
+    render()
+    notify('已删除文件夹「' + folderName(path) + '」')
+  })
+}
+function moveFolderDialog(path) {
+  showDialog('移动文件夹', '<p class="dialog-context">' + escapeHtml(path) + '</p>'
+    + '<form id="move-folder-form" class="dialog-form"><label>移到<select name="folder">'
+    + folderOptions(parentFolder(path), path) + '</select></label><p class="form-error" role="status"></p>'
+    + '<button class="primary" type="submit">移动到此处</button></form>')
+  const form = el('move-folder-form')
+  const target = form.elements.namedItem('folder')
+  const error = form.querySelector('.form-error')
+  target.focus()
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!refreshFolderData(error)) return
+    const parent = target.value
+    if (!library.folders.includes(path) || (parent && !library.folders.includes(parent))) {
+      error.textContent = '源文件夹或目标文件夹已不存在。'
+      return
+    }
+    if (inFolder(parent, path)) {
+      error.textContent = '请选择该文件夹之外的位置。'
+      return
+    }
+    const name = folderName(path)
+    const next = parent ? parent + '/' + name : name
+    if (next === path) return dialog.close()
+    const validation = folderNameError(name, next, path)
+    if (validation) {
+      error.textContent = validation
+      return
+    }
+    const moved = renameInLibrary(library, path, next)
+    if (!save(moved)) {
+      error.textContent = '无法移动文件夹，请重试。'
+      return
+    }
+    library = moved
+    finishFolderRename(path, next)
+    expandFolderPath(parent)
+    dialog.close()
+    render()
+    notify('已移动到「' + (parent || '根目录') + '」')
+  })
 }
 function moveDialog() {
   const id = activeNote()?.id
@@ -973,8 +1055,8 @@ document.addEventListener('click', event => {
     'new-in-folder': () => location.assign(pageUrl('newarticle', { folder: dialogFolder })),
     'new-subfolder': () => folderForm(dialogFolder),
     'rename-folder': () => folderForm(dialogFolder, true),
-    'delete-folder': () => removeEmptyFolder(),
-    'confirm-delete-folder': () => removeEmptyFolder(true),
+    'delete-folder': () => deleteFolderDialog(dialogFolder),
+    'move-folder': () => moveFolderDialog(dialogFolder),
     move: moveDialog,
     'zoom-in': () => (graphOpen ? graphs : articleGraph)?.zoom(1.25),
     'zoom-out': () => (graphOpen ? graphs : articleGraph)?.zoom(.8),
