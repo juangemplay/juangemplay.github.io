@@ -963,9 +963,12 @@ function readImportFile(file) {
   })
 }
 async function importFiles(files) {
+  const hasBackup = files.some(file => /\.json$/i.test(file.name))
+  if (hasBackup && files.length !== 1) {
+    notify('每次请选择一个 JSON 备份。普通文档可以批量选择。')
+    return
+  }
   const incoming = []
-  const folders = new Set()
-  const descriptions = Object.create(null)
   const failed = []
   for (const file of files) {
     const extension = /\.(md|markdown|txt|html?|json)$/i
@@ -985,52 +988,70 @@ async function importFiles(files) {
       failed.push(name + '（文件为空）')
       continue
     }
-    if (/\.json$/i.test(name)) {
+    if (hasBackup) {
+      let backup
       try {
-        const backup = readLibrary(text)
-        incoming.push(...backup.notes)
-        backup.folders.forEach(folder => folders.add(folder))
-        for (const [path, body] of Object.entries(backup.folderDescriptions)) descriptions[path] ??= body
+        backup = readLibrary(text)
       } catch {
-        failed.push(name + '（备份格式无效）')
+        notify('导入已取消：' + name + '（备份格式无效）')
+        return
       }
-    } else {
-      const body = /\.html?$/i.test(name) ? (/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(text)?.[1] ?? text) : text
-      incoming.push(newNote(name.replace(extension, ''), body))
+      confirmLibraryReplacement(backup)
+      return
     }
+    const body = /\.html?$/i.test(name) ? (/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(text)?.[1] ?? text) : text
+    incoming.push(newNote(name.replace(extension, ''), body))
   }
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (raw) syncLibrary(readLibrary(raw))
-  } catch {
-    notify('无法读取当前笔记库，导入未保存。')
+  if (failed.length) {
+    notify('导入已取消：' + failed.join('、'))
     return
   }
-  const merged = mergeNotes(library.notes, incoming)
-  const nextFolders = [...new Set([...library.folders, ...folders])]
-  const addedFolders = nextFolders.length - library.folders.length
-  const folderDescriptions = Object.assign(Object.create(null), library.folderDescriptions)
-  let addedDescriptions = 0
-  for (const [path, body] of Object.entries(descriptions)) {
-    if (!body.trim() || folderDescriptions[path]?.trim()) continue
-    folderDescriptions[path] = body
-    addedDescriptions++
-  }
-  if (merged.added.length || addedFolders || addedDescriptions || merged.updatedTags) {
-    const next = { ...library, folders: nextFolders, folderDescriptions, notes: merged.notes }
+  const { notes } = mergeNotes([], incoming)
+  confirmLibraryReplacement({ active: notes[0]?.id ?? null, folders: [], folderDescriptions: Object.create(null), notes })
+}
+function confirmLibraryReplacement(next) {
+  const snapshot = localStorage.getItem(storageKey)
+  const current = snapshot ? readLibrary(snapshot) : library
+  notify('')
+  showDialog('覆盖整个笔记库？', '<p>当前的 ' + current.notes.length + ' 篇笔记和 ' + current.folders.length
+    + ' 个文件夹将被替换，包括文件夹介绍和标签。</p>'
+    + '<p>导入后将有 ' + next.notes.length + ' 篇笔记和 ' + next.folders.length + ' 个文件夹。</p>'
+    + (dirty ? '<p>当前未保存的编辑也会丢失。</p>' : '')
+    + '<form id="replace-library-form" class="dialog-form"><p class="form-error" role="status"></p><div class="dialog-actions">'
+    + '<button type="button" class="button" data-action="close">取消</button>'
+    + '<button type="submit" class="button danger">确认覆盖</button></div></form>')
+  const form = el('replace-library-form')
+  const error = form.querySelector('.form-error')
+  form.querySelector('[data-action="close"]').focus()
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    try {
+      if (localStorage.getItem(storageKey) !== snapshot) {
+        confirmLibraryReplacement(next)
+        el('replace-library-form').querySelector('.form-error').textContent = '笔记库已变化，请查看最新数量后重新确认。'
+        return
+      }
+    } catch {
+      error.textContent = '无法读取当前笔记库，导入未保存。'
+      return
+    }
     if (!save(next)) {
-      notify('导入未保存。请检查浏览器存储后重试。')
+      error.textContent = '导入未保存。请检查浏览器存储后重试。'
       return
     }
     library = next
+    setDirty(false)
+    dialog.close()
+    if (page !== 'home') {
+      location.replace(pageUrl('home'))
+      return
+    }
+    expandedFolders.clear()
+    searchInput.value = ''
+    history.replaceState(null, '', pageUrl('home'))
     render()
-  }
-  const result = merged.added.length || addedFolders
-    ? '已导入 ' + merged.added.length + ' 篇笔记' + (addedFolders ? '、' + addedFolders + ' 个文件夹' : '')
-    : '没有新增笔记'
-  notify(result + (addedDescriptions ? '，已导入 ' + addedDescriptions + ' 个文件夹介绍' : '')
-    + (merged.updatedTags ? '，已补充 ' + merged.updatedTags + ' 个标签' : '')
-    + (failed.length ? '，无法导入：' + failed.join('、') : ''))
+    notify('已覆盖笔记库，导入 ' + next.notes.length + ' 篇笔记、' + next.folders.length + ' 个文件夹。')
+  })
 }
 function format(name) {
   const formats = {
