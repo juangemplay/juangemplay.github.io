@@ -85,8 +85,10 @@ try {
 if (!library.notes.some(note => note.id === library.active)) library.active = library.notes[0]?.id ?? null
 const draftFolder = library.folders.includes(params.get('folder')) ? params.get('folder') : ''
 if (page === 'tags') el('catalog-tags').parentElement.prepend(el('catalog-tags'))
-if (library.folders.includes(openFolder)) {
-  for (let folder = openFolder; folder; folder = parentFolder(folder)) expandedFolders.add(folder)
+expandFolderPath(openFolder || activeNote()?.folder)
+function expandFolderPath(path) {
+  if (!library.folders.includes(path)) return
+  for (let folder = path; folder; folder = parentFolder(folder)) expandedFolders.add(folder)
 }
 function activeNote() {
   return library.notes.find(note => note.id === currentNoteId())
@@ -573,6 +575,7 @@ function saveEditor(automatic = false) {
   if (created) {
     page = 'article'
     articleId = created.id
+    expandFolderPath(created.folder)
     history.replaceState(null, '', pageUrl('article', { id: articleId }))
   }
   if (automatic) {
@@ -848,6 +851,7 @@ function moveDialog() {
       return
     }
     note.folder = folder
+    expandFolderPath(folder)
     save()
     dialog.close()
     render()
