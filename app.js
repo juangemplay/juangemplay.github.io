@@ -68,6 +68,7 @@ let graphs
 let articleGraph
 let graphNotes = []
 let dialogFolder = ''
+let importing = false
 const collator = new Intl.Collator('zh-CN', { numeric: true })
 let loadError = false
 let isNewLibrary = false
@@ -951,42 +952,77 @@ function download(name, body, type) {
   dialog.close()
   notify('已生成下载文件')
 }
+function readImportFile(file) {
+  if (typeof file.text === 'function') return file.text()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.onabort = () => reject(new Error('读取已取消'))
+    reader.readAsText(file)
+  })
+}
 async function importFiles(files) {
   const incoming = []
   const folders = new Set()
   const descriptions = Object.create(null)
   const failed = []
   for (const file of files) {
+    const extension = /\.(md|markdown|txt|html?|json)$/i
+    const name = file.name
+    if (!extension.test(name)) {
+      failed.push(name + '（格式不支持）')
+      continue
+    }
+    let text
     try {
-      if (/\.json$/i.test(file.name)) {
-        const backup = readLibrary(await file.text())
+      text = await readImportFile(file)
+    } catch {
+      failed.push(name + '（读取失败）')
+      continue
+    }
+    if (!text.trim()) {
+      failed.push(name + '（文件为空）')
+      continue
+    }
+    if (/\.json$/i.test(name)) {
+      try {
+        const backup = readLibrary(text)
         incoming.push(...backup.notes)
         backup.folders.forEach(folder => folders.add(folder))
         for (const [path, body] of Object.entries(backup.folderDescriptions)) descriptions[path] ??= body
-      } else if (/\.(md|markdown|txt|html?)$/i.test(file.name)) {
-        const text = await file.text()
-        const body = /\.html?$/i.test(file.name) ? (/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(text)?.[1] ?? text) : text
-        incoming.push(newNote(file.name.replace(/\.(md|markdown|txt|html?)$/i, ''), body))
-      } else {
-        failed.push(file.name)
+      } catch {
+        failed.push(name + '（备份格式无效）')
       }
-    } catch {
-      failed.push(file.name)
+    } else {
+      const body = /\.html?$/i.test(name) ? (/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(text)?.[1] ?? text) : text
+      incoming.push(newNote(name.replace(extension, ''), body))
     }
   }
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) syncLibrary(readLibrary(raw))
+  } catch {
+    notify('无法读取当前笔记库，导入未保存。')
+    return
+  }
   const merged = mergeNotes(library.notes, incoming)
-  const previousFolderCount = library.folders.length
-  library.folders = [...new Set([...library.folders, ...folders])]
-  const addedFolders = library.folders.length - previousFolderCount
+  const nextFolders = [...new Set([...library.folders, ...folders])]
+  const addedFolders = nextFolders.length - library.folders.length
+  const folderDescriptions = Object.assign(Object.create(null), library.folderDescriptions)
   let addedDescriptions = 0
   for (const [path, body] of Object.entries(descriptions)) {
-    if (!body.trim() || library.folderDescriptions[path]?.trim()) continue
-    library.folderDescriptions[path] = body
+    if (!body.trim() || folderDescriptions[path]?.trim()) continue
+    folderDescriptions[path] = body
     addedDescriptions++
   }
-  library.notes = merged.notes
   if (merged.added.length || addedFolders || addedDescriptions || merged.updatedTags) {
-    save()
+    const next = { ...library, folders: nextFolders, folderDescriptions, notes: merged.notes }
+    if (!save(next)) {
+      notify('导入未保存。请检查浏览器存储后重试。')
+      return
+    }
+    library = next
     render()
   }
   const result = merged.added.length || addedFolders
@@ -1065,7 +1101,7 @@ document.addEventListener('click', event => {
     'syntax-guide': showSyntaxGuide,
     mode: () => setMode(target.dataset.mode),
     'save-editor': () => saveEditor(),
-    import: () => el('files').click(),
+    import: () => { if (!importing) el('files').click() },
     export: () => showDialog('导出笔记', '<div class="dialog-options">'
       + (page === 'article' && activeNote() ? '<button class="button" data-action="export-markdown">' + iconMarkup('file') + '当前笔记（.md）</button>' : '')
       + '<button class="button" data-action="export-backup">' + iconMarkup('database') + '全部笔记备份（.json）</button></div>'),
@@ -1118,10 +1154,20 @@ el('article-graph').addEventListener('toggle', event => {
   refreshArticleGraph()
   if (event.target.open && !event.target.hidden) event.target.scrollIntoView({ block: 'nearest' })
 })
-el('files').addEventListener('change', event => {
-  const files = Array.from(event.target.files)
-  event.target.value = ''
-  void importFiles(files)
+el('files').addEventListener('change', async event => {
+  const input = event.target
+  if (importing || !input.files.length) return
+  importing = true
+  if (mobile.matches) showLibrary(false, false)
+  notify('正在读取文件…')
+  try {
+    await importFiles(Array.from(input.files))
+  } catch {
+    notify('导入失败，请重新选择文件。')
+  } finally {
+    input.value = ''
+    importing = false
+  }
 })
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !dialog.open && el('library').classList.contains('open')) showLibrary(false)
