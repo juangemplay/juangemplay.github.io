@@ -83,9 +83,9 @@ try {
   library = { notes: [], folders: [], folderDescriptions: Object.create(null), active: null }
 }
 if (!library.notes.some(note => note.id === library.active)) library.active = library.notes[0]?.id ?? null
-const draftFolder = library.folders.includes(params.get('folder')) ? params.get('folder') : ''
+const draftFolder = page === 'newarticle' && library.folders.includes(params.get('folder')) ? params.get('folder') : ''
 if (page === 'tags') el('catalog-tags').parentElement.prepend(el('catalog-tags'))
-expandFolderPath(openFolder || activeNote()?.folder)
+expandFolderPath(openFolder || draftFolder || activeNote()?.folder)
 function expandFolderPath(path) {
   if (!library.folders.includes(path)) return
   for (let folder = path; folder; folder = parentFolder(folder)) expandedFolders.add(folder)
