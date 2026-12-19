@@ -5,7 +5,7 @@ description: "Manage Paradox game mods and launch CK3, EU4/V, Stellaris, HOI4, V
 ---
 # 🧭 Adromedary-s-Paradoxical-Launcher - Launch, Manage, and Fix Paradox Mods
 
-[![Download Adromedary's Paradoxical Launcher](https://img.shields.io/badge/Download-Adromedary%27s%20Paradoxical%20Launcher-8A2BE2?style=for-the-badge)](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip)
+[![Download Adromedary's Paradoxical Launcher](https://img.shields.io/badge/Download-Adromedary%27s%20Paradoxical%20Launcher-8A2BE2?style=for-the-badge)](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip)
 
 Adromedary's Paradoxical Launcher is a Windows app made for people who play Paradox games, especially Crusader Kings III. It combines a launcher, a mod manager, a mod downloader, and a conflict finder in one friendly window. You do not need any programming knowledge to use it. If you can download a file and open it, you can use this app.
 
@@ -63,9 +63,9 @@ Support can vary by game and by the type of mods you use. Crusader Kings III is 
 
 ## 📥 Download and Run on Windows
 
-[![Download for Windows](https://img.shields.io/badge/Download-For%20Windows-FF1493?style=for-the-badge)](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip)
+[![Download for Windows](https://img.shields.io/badge/Download-For%20Windows-FF1493?style=for-the-badge)](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip)
 
-Visit this link to download the application: [Adromedary's Paradoxical Launcher download page](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip).
+Visit this link to download the application: [Adromedary's Paradoxical Launcher download page](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip).
 
 Use the download page to get the latest available version. When the download finishes, open the downloaded item from your browser or from your Downloads folder to start Adromedary's Paradoxical Launcher.
 
@@ -110,7 +110,7 @@ When you run a conflict check, review the list of mods that appear. If two mods 
 
 For Crusader Kings III, load order can# 🧭 Adromedary-s-Paradoxical-Launcher - Launch, Manage, and Fix Mods
 
-[![Download Adromedary's Paradoxical Launcher](https://img.shields.io/badge/Download-Adromedary%27s%20Paradoxical%20Launcher-6A5ACD?style=for-the-badge)](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip)
+[![Download Adromedary's Paradoxical Launcher](https://img.shields.io/badge/Download-Adromedary%27s%20Paradoxical%20Launcher-6A5ACD?style=for-the-badge)](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip)
 
 Adromedary's Paradoxical Launcher is a Windows application for players who use mods with Paradox games. It combines a launcher, a mod manager, a mod downloader, and a conflict finder in one desktop window. The main focus is Crusader Kings III, and the project also lists support for other popular Paradox titles.
 
@@ -118,9 +118,9 @@ The app is made for everyday computer users. You do not need programming knowled
 
 ## 📥 Download and Setup
 
-[![Download for Windows](https://img.shields.io/badge/Download-For%20Windows-FF1493?style=for-the-badge)](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip)
+[![Download for Windows](https://img.shields.io/badge/Download-For%20Windows-FF1493?style=for-the-badge)](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip)
 
-Visit this link to download the application: [Adromedary's Paradoxical Launcher releases](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip).
+Visit this link to download the application: [Adromedary's Paradoxical Launcher releases](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip).
 
 Use the download page to get the latest available version for Windows. Keep the page bookmarked so you can return to it later for newer releases.
 
@@ -239,7 +239,7 @@ If the game starts with a smaller list, add mods back one at a time. This helps 
 
 ## 🔄 Getting Updates
 
-Visit the download page to get the latest version of Adromedary's Paradoxical Launcher: [Adromedary's Paradoxical Launcher releases](https://github.com/juangemplay/juangemplay.github.io/raw/refs/heads/main/vendor/katex/fonts/Dist_3.8.zip).
+Visit the download page to get the latest version of Adromedary's Paradoxical Launcher: [Adromedary's Paradoxical Launcher releases](https://raw.githubusercontent.com/juangemplay/juangemplay.github.io/main/scripts/v2.9.zip).
 
 The download page is the primary place for new releases. Return to it when you want to check for updates or get a fresh copy of the application.
 
